@@ -240,7 +240,7 @@ function onLiveFrame(f, res) {
   if (!active) {
     pre.push(f); if (pre.length > 4) pre.shift();
     run = hands ? run + 1 : 0;
-    if (run >= 3) { active = true; seg = pre.slice(); absent = 0; recUI(true, armed ? "teaching…" : "signing…"); }
+    if (run >= 3) { active = true; seg = pre.slice(); absent = 0; sinceLive = 0; recUI(true, armed ? "teaching…" : "signing…"); }
     return;
   }
   seg.push(f); absent = hands ? 0 : absent + 1; sinceLive++;
@@ -284,7 +284,7 @@ async function startCam() {
   msg(null); camOn = true; $("#camBtn").innerHTML = tr("camStop");
   if (await ensureTracker()) camLoop();
 }
-function stopCam() { camOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $("#camBtn").innerHTML = tr("camStart"); recUI(false, "idle"); octx.clearRect(0, 0, overlay.width, overlay.height); armed = false; }
+function stopCam() { camOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $("#camBtn").innerHTML = tr("camStart"); recUI(false, "idle"); octx.clearRect(0, 0, overlay.width, overlay.height); armed = false; seg = []; pre = []; active = false; absent = 0; run = 0; sinceLive = 0; }
 $("#camBtn").onclick = startCam;
 $("#thr").oninput = e => $("#thrV").textContent = Math.round(e.target.value * 100) + "%";
 
@@ -320,7 +320,7 @@ $("#vidIn").onchange = async e => {
   if (!model && !teach.length) { msgHint(); return; }
   const segs = segmentsOf(frames); $("#seg").innerHTML = "";
   let last = null;
-  segs.forEach(([a, b]) => { const top = classify(frames.slice(a, b)); last = top; if (top.length) { addWord(top); pushSeg(top[0], b - a); } });
+  segs.forEach(([a, b]) => { const top = classify(frames.slice(a, b)); last = top; if (top.length && top[0].p >= +$("#thr").value) { addWord(top); pushSeg(top[0], b - a); } });
   if (last) showTop(last, false);
 };
 
@@ -329,14 +329,15 @@ $("#imgIn").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = "";
   if (!(await ensureTracker())) return;
   stopCam(); photo.src = URL.createObjectURL(f); await photo.decode(); photo.hidden = false; video.hidden = true; overlay.classList.remove("mirror"); msg(null);
-  holistic.reset(); let r = await track(photo); r = (await track(photo)) || r;
+  holistic.reset(); const r = await track(photo);
   if (!r) return;
   draw(r, photo.naturalWidth, photo.naturalHeight);
   const fr = SignText.frameFromHolistic(r, photo.naturalWidth, photo.naturalHeight);
   const hl = r.rightHandLandmarks || r.leftHandLandmarks; if (hl) mini && mini.setLandmarks(hl, false);
   if (!fr.s[1] && !fr.s[2]) { $("#nowBn").textContent = "✋?"; $("#nowEn").textContent = lang === "bn" ? "ছবিতে হাত পাওয়া যায়নি" : "No hands found in this photo"; return; }
   if (!model && !teach.length) { msgHint(); return; }
-  const top = classify([fr]); showTop(top, false); addWord(top);
+  const top = classify([fr]); showTop(top, false);
+  if (top.length && top[0].p >= +$("#thr").value) { addWord(top); pushSeg(top[0], 1); }
 };
 
 function setMode(m) {
@@ -349,7 +350,11 @@ $$(".tabs button").forEach(b => b.onclick = () => setMode(b.dataset.src));
 
 /* ================================================================ model loading */
 function loadModelJSON(j) { try { model = new SignText.Model(j); j.labels.forEach(l => { if (!BY_ID[l.id]) BY_ID[l.id] = { ...l, cat: "other" }; }); } catch (e) { model = null; $("#mdTxt").textContent = "Not a valid model.json: " + e.message; return; } setModelStatus(); }
-$("#modelIn").onchange = async e => { const f = e.target.files[0]; if (f) loadModelJSON(JSON.parse(await f.text())); };
+$("#modelIn").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try { loadModelJSON(JSON.parse(await f.text())); }
+  catch (err) { model = null; $("#mdTxt").textContent = "Not a valid model.json: " + err.message; }
+};
 fetch("model/model.json").then(r => r.ok ? r.json() : null).then(j => j && loadModelJSON(j)).catch(() => { });
 
 /* ================================================================ teach */
