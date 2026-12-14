@@ -18,6 +18,10 @@ jobs:
         with:
           enablement: true
       - uses: actions/upload-pages-artifact@v3
-        with: { path: web }
+        with:
+          name: github-pages-${{ github.run_id }}
+          path: web
       - id: d
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}
