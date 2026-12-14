@@ -11,7 +11,8 @@
   function frameFromHolistic(res, w, h) {
     const asp = w / h, p = new Float32Array(NP * 2), s = [false, false, false];
     const put = (o, lms) => { for (let i = 0; i < lms.length; i++) { p[(o + i) * 2] = lms[i].x * asp; p[(o + i) * 2 + 1] = lms[i].y; } };
-    if (res.poseLandmarks) { put(0, POSE_IDX.map(i => res.poseLandmarks[i])); s[0] = true; }
+    // a body Holistic invented around a close-up hand is not used (see bodyOK)
+    if (res.poseLandmarks && bodyOK(res, asp)) { put(0, POSE_IDX.map(i => res.poseLandmarks[i])); s[0] = true; }
     if (res.leftHandLandmarks) { put(LH0, res.leftHandLandmarks); s[1] = true; }
     if (res.rightHandLandmarks) { put(RH0, res.rightHandLandmarks); s[2] = true; }
     return { p, s };
@@ -254,5 +255,199 @@
     return Object.entries(score).map(([label, sim]) => ({ label, p: Math.max(0, sim) })).sort((a, b) => b.p - a.p);
   }
 
-  root.SignText = { frameFromHolistic, clean, normalize, resample, features, prepare, Model, knn, T, NP, FEAT: FD * 2 };
+  /* ---------------------------------------------------------- input checks
+     Holistic finds hands through the body. Given a close-up of a hand it may
+     invent a body (seen in testing: a "nose" on the palm, visibility 1.0), and
+     the model's body-relative features would then be garbage. A body counts
+     only if the shoulders are a sensible size, the nose is above them and no
+     hand is far bigger than the shoulder span. */
+  function bodyOK(res, asp) {
+    const p = res && res.poseLandmarks;
+    if (!p) return false;
+    const L = p[11], R = p[12], N = p[0];
+    if ((L.visibility ?? 1) < 0.5 || (R.visibility ?? 1) < 0.5) return false;
+    const sw = Math.hypot((L.x - R.x) * asp, L.y - R.y), sy = (L.y + R.y) / 2;
+    if (sw < 0.08) return false;
+    if (!(N.y < sy - 0.25 * sw)) return false;
+    if (Math.min(L.x, R.x) < -0.05 || Math.max(L.x, R.x) > 1.05 || sy > 1.05) return false;
+    for (const h of [res.leftHandLandmarks, res.rightHandLandmarks]) {
+      if (!h) continue;
+      const hs = Math.hypot((h[9].x - h[0].x) * asp, h[9].y - h[0].y);
+      if (hs / sw > 0.7) return false;
+    }
+    return true;
+  }
+
+  /* hand descriptor for photos, 48 numbers per hand:
+     [0]    hand angle (wrist -> middle-finger knuckle, 0 = pointing up)
+     [1..5] how far each finger reaches out: tip-to-wrist / knuckle-to-wrist
+            (thumb: tip-to-pinky-knuckle / palm width) - changes a lot when one finger bends
+     [6..]  the 21 points, rotated upright and scaled by hand size
+     A left hand is mirrored so a single hand always compares as the dominant hand. */
+  function handShape(lms, asp, mirrorX) {
+    const P = lms.map(p => [p.x * asp * (mirrorX ? -1 : 1), p.y]);
+    const d = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]) || 1e-6;
+    const v = new Float32Array(48);
+    const ang = Math.atan2(P[9][0] - P[0][0], -(P[9][1] - P[0][1]));
+    v[0] = ang;
+    v[1] = d(4, 17) / d(5, 17);
+    [[8, 5], [12, 9], [16, 13], [20, 17]].forEach(([t, m], i) => { v[2 + i] = d(t, 0) / d(m, 0); });
+    const c = Math.cos(-ang), sn = Math.sin(-ang);
+    let size = 0;
+    const R = P.map(([x, y]) => { const dx = x - P[0][0], dy = y - P[0][1]; return [dx * c - dy * sn, dx * sn + dy * c]; });
+    R.forEach(([x, y]) => { size = Math.max(size, Math.hypot(x, y)); });
+    R.forEach(([x, y], i) => { v[6 + i * 2] = x / (size || 1); v[7 + i * 2] = y / (size || 1); });
+    return v;
+  }
+  function photoVector(res, asp) {
+    const L = res.leftHandLandmarks, R = res.rightHandLandmarks;
+    if (L && R) { const v = new Float32Array(96); v.set(handShape(R, asp, false)); v.set(handShape(L, asp, true), 48); return { n: 2, v }; }
+    if (R) return { n: 1, v: handShape(R, asp, false) };
+    if (L) return { n: 1, v: handShape(L, asp, true) };
+    return null;
+  }
+  /* photo distance in "tolerance units": 1.0 = at the edge of a match.
+     Every finger must agree (worst finger counts), plus overall shape and hand angle. */
+  function photoDist(a, b) {
+    let worst = 0;
+    for (let h = 0; h < a.length; h += 48) {
+      let da = Math.abs(a[h] - b[h]); if (da > Math.PI) da = 2 * Math.PI - da;
+      let fe = 0;
+      for (let i = 1; i <= 5; i++) fe = Math.max(fe, Math.abs(a[h + i] - b[h + i]) / Math.max(a[h + i], b[h + i], 0.5));
+      let sd = 0;
+      for (let i = 6; i < 48; i += 2) sd += Math.hypot(a[h + i] - b[h + i], a[h + i + 1] - b[h + i + 1]);
+      sd /= 21;
+      worst = Math.max(worst, fe / 0.18, sd / 0.12, da / 0.6);
+    }
+    return worst;
+  }
+  /* mean distance per landmark (kept for reference) */
+  const pointDist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 2) s += Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1]); return s / (a.length / 2); };
+  const rmsDist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s / a.length); };
+
+  /* nearest-neighbour matcher that can say "unknown": a match must be close
+     (distance <= tau) and clearly closer than the next word (ratio <= 0.85).
+     tau adapts to how consistent the user's own samples are. */
+  function Matcher(samples, dist, defTau, lo, hi) {
+    this.s = samples; this.dist = dist;
+    const intra = [];
+    samples.forEach((a, i) => {
+      let best = Infinity;
+      samples.forEach((b, j) => { if (i !== j && a.label === b.label && (a.n || 0) === (b.n || 0)) best = Math.min(best, dist(a.v, b.v)); });
+      if (best < Infinity) intra.push(best);
+    });
+    intra.sort((x, y) => x - y);
+    const med = intra.length ? intra[intra.length >> 1] : 0;
+    this.tau = intra.length ? Math.min(hi, Math.max(lo, 1.8 * med)) : defTau;
+  }
+  Matcher.prototype.match = function (q, n) {
+    const per = {};
+    this.s.forEach(e => { if ((e.n || 0) !== (n || 0) || e.v.length !== q.length) return; const d = this.dist(q, e.v); if (!(e.label in per) || d < per[e.label]) per[e.label] = d; });
+    const r = Object.entries(per).map(([label, d]) => ({ label, d })).sort((a, b) => a.d - b.d);
+    if (!r.length) return { ok: false, reason: 'no-samples', ranked: [] };
+    const best = r[0], second = r[1];
+    const ranked = r.slice(0, 5).map(x => ({ label: x.label, d: x.d, p: Math.exp(-x.d / this.tau * 0.7) }));
+    if (best.d > this.tau) return { ok: false, reason: 'too-far', ranked, tau: this.tau };
+    if (second && best.d > 0.85 * second.d) return { ok: false, reason: 'ambiguous', ranked, tau: this.tau };
+    return { ok: true, ranked, tau: this.tau };
+  };
+
+  /* the trained model's answer is kept only if it is confident and clearly ahead */
+  function acceptModel(top, thr, margin) {
+    if (!top.length) return false;
+    return top[0].p >= thr && top[0].p - (top[1] ? top[1].p : 0) >= margin;
+  }
+
+  /* ---------------------------------------------------------- built-in hand signs
+     Static handshapes read straight from the 3D landmarks, no training needed:
+     numbers 1-10 counted on the fingers (6-10 = an open hand plus the other hand),
+     thumbs up / down, OK, "I love you", "call me" and a closed fist.
+     Each finger is straight (1), bent (0) or in between (0.5). Any in-between finger
+     that matters, or a pattern not in the list, gives null ("not sure"). */
+  const HAND_SIGNS = [
+    { id: 'H1', bn: 'এক', en: 'One (1)' }, { id: 'H2', bn: 'দুই', en: 'Two (2)' }, { id: 'H3', bn: 'তিন', en: 'Three (3)' },
+    { id: 'H4', bn: 'চার', en: 'Four (4)' }, { id: 'H5', bn: 'পাঁচ', en: 'Five (5)' }, { id: 'H6', bn: 'ছয়', en: 'Six (6)' },
+    { id: 'H7', bn: 'সাত', en: 'Seven (7)' }, { id: 'H8', bn: 'আট', en: 'Eight (8)' }, { id: 'H9', bn: 'নয়', en: 'Nine (9)' },
+    { id: 'H10', bn: 'দশ', en: 'Ten (10)' }, { id: 'HUP', bn: 'ভালো', en: 'Good (thumbs up)' }, { id: 'HDOWN', bn: 'খারাপ', en: 'Bad (thumbs down)' },
+    { id: 'HOK', bn: 'ঠিক আছে', en: 'OK' }, { id: 'HILY', bn: 'ভালোবাসি', en: 'I love you' }, { id: 'HCALL', bn: 'ফোন করো', en: 'Call me' },
+    { id: 'HFIST', bn: 'মুষ্টি', en: 'Fist (closed hand)' },
+  ];
+  const P3 = (p, asp) => [p.x * asp, p.y, (p.z || 0) * asp];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const len = v => Math.hypot(v[0], v[1], v[2]) || 1e-9;
+  const angAt = (a, b, c) => { const u = sub(a, b), w = sub(c, b); return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (len(u) * len(w))))) * 180 / Math.PI; };
+  function fingerStates(lms, asp) {
+    const P = lms.map(p => P3(p, asp)), D = (i, j) => len(sub(P[i], P[j])), palm = D(0, 9);
+    const info = { palm, fingers: [] };
+    [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]].forEach(([m, p, d, t]) => {
+      const a1 = angAt(P[m], P[p], P[d]), a2 = angAt(P[p], P[d], P[t]), reach = D(0, t) / D(0, p);
+      const st = a1 > 150 && a2 > 140 && reach > 1.15 ? 1 : (a1 < 115 || reach < 1.0) ? 0 : 0.5;
+      info.fingers.push({ a1: Math.round(a1), a2: Math.round(a2), reach: +reach.toFixed(2), st });
+    });
+    const out = D(4, 5) / palm, tip9 = D(4, 9) / palm, ta = angAt(P[2], P[3], P[4]);
+    const tst = out > 0.65 && ta > 135 ? 1 : (out < 0.5 || tip9 < 0.45) ? 0 : 0.5;
+    info.thumb = { out: +out.toFixed(2), tip9: +tip9.toFixed(2), a: Math.round(ta), st: tst };
+    info.okRing = D(4, 8) / palm;
+    const tv = sub(P[4], P[2]); info.thumbDir = -tv[1] / len(tv);   // +1 = up in the image, -1 = down
+    info.states = [tst, ...info.fingers.map(f => f.st)];
+    return info;
+  }
+  function oneHandSign(lms, asp) {
+    const f = fingerStates(lms, asp), [T, I, M, R, P] = f.states, k = f.states.join('');
+    if (f.okRing < 0.3 && M === 1 && R === 1 && P === 1) return { id: 'HOK', f };
+    if (f.states.some(x => x === 0.5)) return { id: null, f };
+    const map = { '01000': 'H1', '01100': 'H2', '01110': 'H3', '11100': 'H3', '01111': 'H4', '11111': 'H5', '11001': 'HILY', '10001': 'HCALL', '00000': 'HFIST' };
+    if (map[k]) return { id: map[k], f };
+    if (k === '10000') return { id: f.thumbDir > 0.6 ? 'HUP' : f.thumbDir < -0.6 ? 'HDOWN' : null, f };
+    return { id: null, f };
+  }
+  /* res: {leftHandLandmarks, rightHandLandmarks}; returns {id, detail} or {id:null}.
+     Two hands: 6-10 when one hand shows five and the other 1-5; otherwise both must agree. */
+  function handSign(res, asp) {
+    const hs = [res.rightHandLandmarks, res.leftHandLandmarks].filter(Boolean).map(l => oneHandSign(l, asp));
+    if (!hs.length) return { id: null, detail: [] };
+    const detail = hs.map(h => ({ id: h.id, states: h.f.states }));
+    if (hs.length === 1) return { id: hs[0].id, detail };
+    const num = id => id && /^H([1-5])$/.test(id) ? +id.slice(1) : 0, a = num(hs[0].id), b = num(hs[1].id);
+    if (a && b && (a === 5 || b === 5)) return { id: 'H' + (a + b), detail };
+    if (hs[0].id && hs[0].id === hs[1].id && !num(hs[0].id)) return { id: hs[0].id, detail };
+    return { id: null, detail };
+  }
+
+  /* ---------------------------------------------------------- trained hand-sign model (BdSL47)
+     Port of pipeline/train_handsign.py: features_from_P + a scikit-learn MLP (ReLU, softmax). */
+  function handFeatures(lms, asp) {
+    const P = lms.map(p => [p.x * asp - lms[0].x * asp, p.y - lms[0].y, ((p.z || 0) - (lms[0].z || 0)) * asp]);
+    let scale = 0; P.forEach(q => { scale = Math.max(scale, Math.hypot(q[0], q[1])); }); scale = scale || 1;
+    P.forEach(q => { q[0] /= scale; q[1] /= scale; q[2] /= scale; });
+    const d = (i, j) => Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) || 1e-6;
+    const f = [];
+    P.forEach(q => f.push(q[0], q[1], q[2]));
+    f.push(d(4, 17) / d(5, 17));
+    [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([t, p]) => f.push(d(t, 0) / d(p, 0)));
+    const T = [4, 8, 12, 16, 20], palm = d(0, 9);
+    for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) f.push(d(T[a], T[b]) / palm);
+    return Float32Array.from(f);
+  }
+  function HandModel(json) {
+    if (json.format !== 'bdsl-handsign-v1') throw new Error('not a hand-sign model');
+    this.json = json; this.classes = json.classes; this.labels = json.labels;
+    this.mean = Float32Array.from(json.mean); this.std = Float32Array.from(json.std);
+    this.layers = json.layers.map(l => ({ W: Float32Array.from(l.W), b: Float32Array.from(l.b), n: l.shape[0], m: l.shape[1] }));
+  }
+  HandModel.prototype.predictFeatures = function (f) {
+    let x = Float32Array.from(f, (v, i) => (v - this.mean[i]) / this.std[i]);
+    this.layers.forEach((L, li) => {
+      const y = Float32Array.from(L.b);
+      for (let i = 0; i < L.n; i++) { const v = x[i]; if (!v) continue; for (let j = 0; j < L.m; j++) y[j] += v * L.W[i * L.m + j]; }
+      if (li < this.layers.length - 1) for (let j = 0; j < L.m; j++) if (y[j] < 0) y[j] = 0;
+      x = y;
+    });
+    let mx = -Infinity; x.forEach(v => { mx = Math.max(mx, v); });
+    let s = 0; const p = Array.from(x, v => { const e = Math.exp(v - mx); s += e; return e; });
+    return p.map(e => e / s);
+  };
+  HandModel.prototype.predict = function (lms, asp) { return this.predictFeatures(handFeatures(lms, asp)); };
+
+  root.SignText = { frameFromHolistic, clean, normalize, resample, features, prepare, Model, knn, bodyOK, handShape, photoVector, photoDist, pointDist, rmsDist, Matcher, acceptModel, fingerStates, handSign, HAND_SIGNS, handFeatures, HandModel, T, NP, FEAT: FD * 2 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

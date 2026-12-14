@@ -98,15 +98,16 @@ nav.top .links a:hover{color:var(--ink);background:var(--bg2)}
 .tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green)}
 .bar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:24px}
-.now{display:flex;align-items:flex-end;gap:16px;min-height:120px}
-.now .bn{font:800 clamp(52px,7vw,78px) "Baloo Da 2";line-height:1;color:var(--green)}
+.now{display:flex;align-items:center;gap:20px;min-height:120px}
+.now .bn{flex:none;font:800 clamp(52px,7vw,78px) "Baloo Da 2";line-height:1;color:var(--green)}
 :root:not([data-theme=light]) .now .bn{color:light-dark(var(--green),var(--mint))}
-.now .en{font-size:22px;color:var(--mute);padding-bottom:8px}
+.now .en{flex:1;font-size:20px;line-height:1.4;color:var(--mute)}
 .top5{display:grid;gap:7px;margin:14px 0 4px}
 .top5 div{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}
 .top5 s{display:block;height:10px;border-radius:9px;background:var(--line);text-decoration:none;overflow:hidden}
 .top5 s i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--mint));border-radius:9px;transition:width .3s}
 .top5 div:first-child s i{background:linear-gradient(90deg,var(--coral),var(--gold))}
+.top5.dim{opacity:.45}
 .sentence{margin-top:18px;border-top:1px dashed var(--line);padding-top:16px}
 .sentence .lbl{display:flex;justify-content:space-between;align-items:center;font-weight:600;color:var(--mute);font-size:14px}
 .out{font:700 26px/1.35 "Baloo Da 2";min-height:72px;margin:8px 0}
@@ -142,7 +143,7 @@ label.file input{position:absolute;opacity:0;width:1px}
       </div>
       <div class="bar-row" id="ctlCam"><button class="btn-main" id="camBtn" data-t="camStart">Start camera</button><span class="range"><span data-t="thr">Confidence</span><input id="thr" type="range" min="0.1" max="0.9" step="0.05" value="0.35"><b id="thrV">35%</b></span></div>
       <div class="bar-row" id="ctlVid" hidden><label class="file"><input type="file" id="vidIn" accept="video/*"><span data-t="pickVid">Choose a video</span></label><span class="range" id="vidProg"></span></div>
-      <div class="bar-row" id="ctlImg" hidden><label class="file"><input type="file" id="imgIn" accept="image/*"><span data-t="pickImg">Choose a photo</span></label><span class="range" data-t="imgNote">A photo holds one moment of a sign, so expect lower confidence than video.</span></div>
+      <div class="bar-row" id="ctlImg" hidden><label class="file"><input type="file" id="imgIn" accept="image/*"><span data-t="pickImg">Choose a photo</span></label><span class="range" data-t="imgNote">Built in: numbers 1–10, thumbs up/down, OK, I love you, call me, fist. Other signs: teach them, or use the trained model. Unsure answers are never added.</span></div>
     </div>
     <div class="panel" aria-live="polite">
       <div class="now"><div class="bn" id="nowBn">—</div><div class="en" id="nowEn"></div></div>
@@ -186,7 +187,7 @@ label.file input{position:absolute;opacity:0;width:1px}
     <div class="panel">
       <h3 style="font-size:26px" id="tSel">—</h3>
       <p class="lead" style="font-size:15px" data-t="tHow">With the camera running in the studio, press Record and make the sign once. Recording stops by itself when your hands drop.</p>
-      <div class="bar-row"><button class="btn-main" id="tRec" data-t="tRec">Record a sample</button><label class="file"><input type="file" id="tVid" accept="video/*"><span data-t="tFromVid">Sample from video</span></label></div>
+      <div class="bar-row"><button class="btn-main" id="tRec" data-t="tRec">Record a sample</button><label class="file"><input type="file" id="tVid" accept="video/*"><span data-t="tFromVid">Sample from video</span></label><label class="file"><input type="file" id="tImg" accept="image/*" multiple><span data-t="tFromImg">Sample from photo</span></label></div>
       <div class="status" id="tStat"></div>
       <div class="lib" id="lib"></div>
       <div class="bar-row"><button class="sm" id="tClear" data-t="tClear">Forget all samples</button></div>
@@ -279,6 +280,7 @@ footer{padding:40px 0;border-top:1px solid var(--line);color:var(--mute);font-si
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/signtext.js"></script>
 <script src="mediapipe/holistic.js"></script>
+<script src="mediapipe/hands/hands.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

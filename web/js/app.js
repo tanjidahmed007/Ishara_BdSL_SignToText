@@ -3,7 +3,8 @@
 const LABELS = [["W1","বাবা","Father","family"],["W2","আত্মীয়","Relatives","family"],["W3","ভাই","Brother","family"],["W4","বোন","Sister","family"],["W5","বউ","Wife","family"],["W6","চাচা","Paternal uncle","family"],["W7","চাচী","Paternal aunt","family"],["W8","দাদা/নানা","Grandfather","family"],["W9","দাদী/নানী","Grandmother","family"],["W10","দায়িত্ব","Responsibility","family"],["W11","দেবর","Brother-in-law","family"],["W12","দুলাভাই","Sister's husband","family"],["W19","কন্যা","Daughter","family"],["W20","মা","Mother","family"],["W37","আম","Mango","food"],["W38","আলু","Potato","food"],["W39","আনারস","Pineapple","food"],["W40","আঙুর","Grapes","food"],["W41","আপেল","Apple","food"],["W42","বিস্কুট","Biscuits","food"],["W43","বরই","Jujube","food"],["W44","কেক","Cake","food"],["W45","চা","Tea","food"],["W46","চাল","Rice","food"],["W47","চিনি","Sugar","food"],["W48","চিপস","Chips","food"],["W49","চকলেট","Chocolate","food"],["W50","ডাল","Lentils","food"],["W91","বোতাম","Button","things"],["W92","টুপি","Cap","things"],["W93","চাদর","Shawl","things"],["W94","চিরুনি","Comb","things"],["W95","চশমা","Spectacles","things"],["W96","চুড়ি","Bangles","things"],["W97","ক্লিপ","Clip","things"],["W98","ক্রিম","Cream","things"],["W99","তথ্য","Data","things"],["W100","দেনাদার","Indebted","things"],["W111","জমজ","Twin baby","things"],["W112","জুতা","Shoe","things"],["W211","টুথপেস্ট","Toothpaste","home"],["W212","টি-শার্ট","T-shirt","home"],["W213","টিউবলাইট","Tubelight","home"],["W214","টিভি","Television","home"],["W215","এসি","Air conditioner","home"],["W216","অ্যাপার্টমেন্ট","Apartment","home"],["W217","অডিও ক্যাসেট","Audio cassette","home"],["W218","আয়না","Mirror","home"],["W219","বালতি","Bucket","home"],["W220","বালু","Sand","home"],["W351","এইডস","AIDS","health"],["W352","বাত","Arthritis","health"],["W353","ব্যান্ডেজ","Bandage","health"],["W354","ক্যাপসুল","Capsule","health"],["W355","চিকিৎসা","Treatment","health"],["W356","চোখ ওঠা","Conjunctivitis","health"],["W357","ডেঙ্গু","Dengue","health"],["W358","ডাক্তার","Doctor","health"],["W359","দংশন","Bite","health"],["W360","দুর্বল","Weak","health"]]
   .map(([id, bn, en, cat]) => ({ id, bn, en, cat }));
 const BY_ID = Object.fromEntries(LABELS.map(l => [l.id, l]));
-const CATS = { all: ["All", "সব"], family: ["Family", "পরিবার"], food: ["Food", "খাবার"], things: ["Things", "জিনিস"], home: ["Home", "ঘর"], health: ["Health", "স্বাস্থ্য"] };
+SignText.HAND_SIGNS.forEach(h => { BY_ID[h.id] = { ...h, cat: "hand" }; });  // built-in photo hand signs
+const CATS = { all: ["All", "সব"], family: ["Family", "পরিবার"], food: ["Food", "খাবার"], things: ["Things", "জিনিস"], home: ["Home", "ঘর"], health: ["Health", "স্বাস্থ্য"], hand: ["Hand signs (photo)", "হাতের ইশারা (ছবি)"] };
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
@@ -22,13 +23,13 @@ const TX = {
   mHello: ["Ready when you are", "আপনি প্রস্তুত হলেই শুরু"], mHello2: ["Start the camera, or open a video or photo of a sign.", "ক্যামেরা চালু করুন, অথবা একটি ইশারার ভিডিও বা ছবি খুলুন।"],
   camStart: ["Start camera", "ক্যামেরা চালু"], camStop: ["Stop camera", "ক্যামেরা বন্ধ"], thr: ["Confidence", "নিশ্চয়তা"],
   pickVid: ["Choose a video", "ভিডিও বাছুন"], pickImg: ["Choose a photo", "ছবি বাছুন"],
-  imgNote: ["A photo holds one moment of a sign, so expect lower confidence than video.", "ছবিতে ইশারার একটি মুহূর্ত থাকে, তাই ভিডিওর চেয়ে নিশ্চয়তা কম হতে পারে।"],
+  imgNote: ["Built in: numbers 1–10, thumbs up/down, OK, I love you, call me, fist. Other signs: teach them, or use the trained model. Unsure answers are never added.", "বিল্ট-ইন: ১–১০ সংখ্যা, থাম্বস আপ/ডাউন, ঠিক আছে, ভালোবাসি, ফোন করো, মুষ্টি। অন্য ইশারা: শিখিয়ে দিন বা প্রশিক্ষিত মডেল ব্যবহার করুন। অনিশ্চিত উত্তর যোগ হয় না।"],
   sent: ["Sentence", "বাক্য"], outPh: ["Recognised words appear here.", "শনাক্ত শব্দগুলো এখানে দেখা যাবে।"],
   speak: ["Speak", "শুনুন"], copy: ["Copy", "কপি"], undo: ["Undo word", "শেষ শব্দ মুছুন"], clear: ["Clear", "মুছে ফেলুন"], loadModel: ["Load trained model.json", "প্রশিক্ষিত model.json লোড"],
   tH: ["Teach it your signs", "নিজের ইশারা শেখান"],
   tP: ["No trained model yet? Pick a word, then sign it 3 times with the camera or a video. Ishara stores the landmark sequences in this browser and matches new signs against them. A model trained on BdSLW60 takes over once you load it.", "এখনও প্রশিক্ষিত মডেল নেই? একটি শব্দ বেছে ক্যামেরা বা ভিডিওতে ৩ বার ইশারা করুন। ইশারা এই ব্রাউজারে ল্যান্ডমার্ক সংরক্ষণ করে নতুন ইশারার সাথে মিলিয়ে দেখে। BdSLW60-এ প্রশিক্ষিত মডেল লোড করলে সেটিই কাজ করবে।"],
-  tHow: ["With the camera running in the studio, press Record and make the sign once. Recording stops by itself when your hands drop.", "স্টুডিওতে ক্যামেরা চালু রেখে রেকর্ড চাপুন এবং একবার ইশারা করুন। হাত নামালে রেকর্ডিং নিজে থেকেই থামবে।"],
-  tRec: ["Record a sample", "নমুনা রেকর্ড"], tFromVid: ["Sample from video", "ভিডিও থেকে নমুনা"], tClear: ["Forget all samples", "সব নমুনা মুছুন"],
+  tHow: ["Record the sign once with the camera (it stops when your hands drop), or add photos of the handshape. 3 samples per word work best; a photo is matched only against photo samples.", "ক্যামেরায় একবার ইশারা করুন (হাত নামালে থামবে), অথবা হাতের আকারের ছবি দিন। প্রতি শব্দে ৩টি নমুনা ভালো কাজ করে; ছবি শুধু ছবির নমুনার সাথে মেলানো হয়।"],
+  tRec: ["Record a sample", "নমুনা রেকর্ড"], tFromVid: ["Sample from video", "ভিডিও থেকে নমুনা"], tClear: ["Forget all samples", "সব নমুনা মুছুন"], tFromImg: ["Sample from photo", "ছবি থেকে নমুনা"],
   iP: ["Everything the training script measures: data quality, class balance, signer-grouped cross-validation, and accuracy for each of the 60 words on signers the model never saw.", "প্রশিক্ষণ স্ক্রিপ্ট যা মাপে: ডেটার মান, শ্রেণি ভারসাম্য, ইশারাকারী-ভিত্তিক ক্রস-ভ্যালিডেশন, এবং অদেখা ইশারাকারীদের উপর ৬০টি শব্দের প্রতিটির নির্ভুলতা।"],
   sampleB: ["Sample run.", "নমুনা রান।"], sampleT: ["These numbers come from the pipeline smoke test on synthetic landmarks, not BdSLW60. Run the Kaggle notebook and load its results.json here.", "এই সংখ্যাগুলো কৃত্রিম ল্যান্ডমার্কে পাইপলাইন পরীক্ষার, BdSLW60-এর নয়। Kaggle নোটবুক চালিয়ে results.json এখানে লোড করুন।"],
   loadRes: ["Load results.json", "results.json লোড"],
@@ -144,29 +145,54 @@ function makeHand3D(canvas, hero) {
 }
 
 /* ================================================================ state */
-let model = null, results = null, camOn = false, holistic = null, mpReady = false, mode = "cam", stream = null;
+let model = null, handModel = null, results = null, camOn = false, holistic = null, mpReady = false, mode = "cam", stream = null;
 let teach = store.get("ishara.teach.v1", []).map(e => ({ label: e.label, X: decodeX(e.q) }));
-let selWord = LABELS[13].id, armed = false;
+let photoTeach = store.get("ishara.photo.v2", []).map(e => ({ label: e.label, n: e.n, v: Float32Array.from(e.v) }));
+let selWord = LABELS[13].id, armed = false, seqM = null, photoM = null;
 const sentence = []; // {id, p}
 function encodeX(X) { const q = new Int16Array(X.length); for (let i = 0; i < X.length; i++) q[i] = Math.max(-32767, Math.min(32767, Math.round(X[i] * 1000))); let s = ""; const u = new Uint8Array(q.buffer); for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
 function decodeX(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const q = new Int16Array(u.buffer), X = new Float32Array(q.length); for (let i = 0; i < q.length; i++) X[i] = q[i] / 1000; return X; }
-function saveTeach() { if (!store.set("ishara.teach.v1", teach.map(e => ({ label: e.label, q: encodeX(e.X) })))) $("#tStat").textContent = "Browser storage is full or blocked; samples last until you close the page."; }
+const storageFull = () => { $("#tStat").textContent = lang === "bn" ? "ব্রাউজারের স্টোরেজ ভরা বা বন্ধ; পেজ বন্ধ না করা পর্যন্ত নমুনা থাকবে।" : "Browser storage is full or blocked; samples last until you close the page."; };
+function saveTeach() { if (!store.set("ishara.teach.v1", teach.map(e => ({ label: e.label, q: encodeX(e.X) })))) storageFull(); rebuild(); }
+function savePhoto() { if (!store.set("ishara.photo.v2", photoTeach.map(e => ({ label: e.label, n: e.n, v: Array.from(e.v, x => +x.toFixed(4)) })))) storageFull(); rebuild(); }
+/* matchers that can answer "unknown" (signtext.js Matcher): video/live samples by feature RMS distance,
+   photo samples by mean landmark distance in hand-size units */
+function rebuild() {
+  seqM = teach.length ? new SignText.Matcher(teach.map(e => ({ label: e.label, n: 0, v: e.X })), SignText.rmsDist, 0.12, 0.06, 0.2) : null;
+  photoM = photoTeach.length ? new SignText.Matcher(photoTeach, SignText.photoDist, 1, 1, 1) : null;
+}
+rebuild();
 
 function setModelStatus() {
   const d = $("#mdDot"), t = $("#mdTxt"); if (!d) return;
-  if (model) { d.className = "dot ok"; t.textContent = lang === "bn" ? `মডেল লোড হয়েছে (${model.cell.toUpperCase()}, ${model.labels.length}টি শব্দ)` : `Trained model loaded (${model.cell.toUpperCase()}, ${model.labels.length} words)`; }
-  else if (teach.length) { d.className = "dot"; t.textContent = lang === "bn" ? `শেখানো মোড: ${new Set(teach.map(e => e.label)).size}টি শব্দের ${teach.length}টি নমুনা` : `Teach mode: ${teach.length} samples of ${new Set(teach.map(e => e.label)).size} words`; }
+  const nW = new Set([...teach, ...photoTeach].map(e => e.label)).size, nS = teach.length + photoTeach.length;
+  if (model) { d.className = "dot ok"; t.textContent = (lang === "bn" ? `মডেল লোড হয়েছে (${model.cell.toUpperCase()}, ${model.labels.length}টি শব্দ)` : `Trained model loaded (${model.cell.toUpperCase()}, ${model.labels.length} words)`) + (nS ? (lang === "bn" ? ` + ${nS}টি শেখানো নমুনা` : ` + ${nS} taught samples`) : ""); }
+  else if (nS) { d.className = "dot"; t.textContent = lang === "bn" ? `শেখানো মোড: ${nW}টি শব্দের ${nS}টি নমুনা` : `Teach mode: ${nS} samples of ${nW} words`; }
   else { d.className = "dot bad"; t.textContent = lang === "bn" ? "মডেল নেই — model.json লোড করুন বা নিচে ইশারা শেখান" : "No model yet — load model.json or teach signs below"; }
+  if (handModel) { if (d.classList.contains("bad")) { d.className = "dot ok"; t.textContent = ""; } t.textContent += (t.textContent ? " · " : "") + (lang === "bn" ? `ছবির ইশারা মডেল: ${handModel.classes.length}টি চিহ্ন` : `Photo hand-sign model: ${handModel.classes.length} signs`); }
 }
 
+/* classify a run of frames. Returns {top, ok, why}: ok=false means "do not add a word".
+   The 60-word model is only trusted when the head and shoulders are really in view
+   (body-relative features) and its answer is confident and clearly ahead. */
 function classify(frames) {
-  if (!frames.length) return [];
+  if (!frames.length) return { top: [], ok: false, why: "empty" };
   const { X } = SignText.prepare(frames);
-  if (model) {
-    const p = model.predict(X);
-    return [...p].map((v, i) => ({ id: model.labels[i].id, p: v })).sort((a, b) => b.p - a.p).slice(0, 5);
+  const bodyShare = frames.filter(f => f.s[0]).length / frames.length;
+  let best = null;
+  if (seqM && frames.length > 1) {
+    const m = seqM.match(X, 0);
+    best = { top: m.ranked.map(r => ({ id: r.label, p: r.p })), ok: m.ok, why: m.reason };
+    if (best.ok) return best;
   }
-  return SignText.knn(teach, X, 5).slice(0, 5).map(r => ({ id: r.label, p: r.p }));
+  if (model) {
+    if (bodyShare < 0.5) return best && best.top.length ? best : { top: [], ok: false, why: "nobody" };
+    const p = model.predict(X), still = frames.length === 1;
+    const top = [...p].map((v, i) => ({ id: model.labels[i].id, p: v })).sort((a, b) => b.p - a.p).slice(0, 5);
+    const ok = SignText.acceptModel(top, Math.max(+$("#thr").value, still ? 0.5 : 0), still ? 0.2 : 0.1);
+    return { top, ok, why: ok ? "" : "unsure" };
+  }
+  return best || { top: [], ok: false, why: "nomodel" };
 }
 
 /* ================================================================ output */
@@ -176,6 +202,23 @@ function showTop(top, live) {
   const b = BY_ID[top[0].id] || { bn: top[0].id, en: "" };
   $("#nowBn").textContent = b.bn; $("#nowEn").textContent = b.en + (live ? " …" : "");
   box.innerHTML = top.map(r => { const l = BY_ID[r.id] || { bn: r.id, en: "" }; return `<div><span>${esc(l.bn)} · ${esc(l.en)}</span><s><i style="width:${(r.p * 100).toFixed(1)}%"></i></s><b>${Math.round(r.p * 100)}%</b></div>`; }).join("");
+}
+const WHY = {
+  nobody: ["Hand found, but no head and shoulders in view. The 60-word model reads signs with the upper body: step back, or teach this sign.", "হাত পাওয়া গেছে, কিন্তু মাথা ও কাঁধ দেখা যাচ্ছে না। ৬০ শব্দের মডেল শরীরসহ ইশারা পড়ে: একটু পিছিয়ে দাঁড়ান, অথবা ইশারাটি শেখান।"],
+  unsure: ["Not sure — no word added", "নিশ্চিত নয় — কোনো শব্দ যোগ হয়নি"],
+  "too-far": ["Not a sign I know — no word added", "পরিচিত কোনো ইশারা নয় — শব্দ যোগ হয়নি"],
+  ambiguous: ["Too close to two words — no word added", "দুটি শব্দের মাঝামাঝি — শব্দ যোগ হয়নি"],
+  "no-samples": ["No taught samples of this kind yet", "এই ধরনের শেখানো নমুনা নেই"],
+  "teach-photo": ["Hand found. No word is taught for this handshape yet: Teach → choose the word → Sample from photo.", "হাত পাওয়া গেছে। এই হাতের আকারের জন্য কোনো শব্দ শেখানো হয়নি: শেখান → শব্দ বাছুন → ছবি থেকে নমুনা।"],
+  nomodel: ["Load a model or teach words first", "মডেল লোড করুন বা শব্দ শেখান"],
+  "unknown-shape": ["Hand found, but this handshape is not a built-in sign (numbers 1–10, thumbs up/down, OK, I love you, call me, fist) or a taught one. To add it: Teach → choose the word → Sample from photo.", "হাত পাওয়া গেছে, কিন্তু এই আকারটি বিল্ট-ইন ইশারা (১–১০ সংখ্যা, থাম্বস আপ/ডাউন, ঠিক আছে, ভালোবাসি, ফোন করো, মুষ্টি) বা শেখানো কোনো ইশারা নয়। যোগ করতে: শেখান → শব্দ বাছুন → ছবি থেকে নমুনা।"],
+};
+function showResult(c, live) {
+  showTop(c.top, live);
+  $("#top5").classList.toggle("dim", !c.ok && !live);
+  if (!c.ok && !live) { $("#nowBn").textContent = "?"; $("#nowEn").textContent = (WHY[c.why] || WHY.unsure)[lang === "bn" ? 1 : 0]; }
+  if (c.ok && c.source === "hand") $("#nowEn").textContent = BY_ID[c.top[0].id].en + (lang === "bn" ? " · BdSL47 মডেল" : " · BdSL47 model");
+  if (c.ok && c.builtin) { $("#nowEn").textContent = BY_ID[c.top[0].id].en + (lang === "bn" ? " · হাতের ইশারা" : " · built-in hand sign"); $("#top5").innerHTML = ""; }
 }
 function renderSentence() {
   const ol = $("#outLang").value;
@@ -234,17 +277,17 @@ const msg = (b, s) => { const m = $("#msg"); if (!b) { m.hidden = true; return; 
 const recUI = (on, t) => { $("#rec").classList.toggle("on", on); $("#recTxt").textContent = t; };
 
 /* ---- live camera segmentation */
-let seg = [], pre = [], active = false, absent = 0, run = 0, sinceLive = 0;
+let seg = [], pre = [], active = false, absent = 0, run = 0, sinceLive = 0, noBody = 0;
 function onLiveFrame(f, res) {
   const hands = f.s[1] || f.s[2];
   if (!active) {
     pre.push(f); if (pre.length > 4) pre.shift();
     run = hands ? run + 1 : 0;
-    if (run >= 3) { active = true; seg = pre.slice(); absent = 0; sinceLive = 0; recUI(true, armed ? "teaching…" : "signing…"); }
+    if (run >= 3) { active = true; seg = pre.slice(); absent = 0; recUI(true, armed ? "teaching…" : "signing…"); }
     return;
   }
   seg.push(f); absent = hands ? 0 : absent + 1; sinceLive++;
-  if (!armed && sinceLive >= 8 && seg.length >= 10 && (model || teach.length)) { sinceLive = 0; showTop(classify(seg), true); }
+  if (!armed && sinceLive >= 8 && seg.length >= 10 && (model || seqM)) { sinceLive = 0; const c = classify(seg); if (c.top.length) showTop(c.top, true); }
   if (absent >= 10 || seg.length >= 120) {
     const clip = seg.slice(0, seg.length - absent); active = false; run = 0; seg = []; recUI(false, "idle");
     if (clip.length >= 8) finishSegment(clip);
@@ -252,12 +295,15 @@ function onLiveFrame(f, res) {
 }
 function finishSegment(clip) {
   if (armed) { addSample(clip); return; }
-  if (!model && !teach.length) { msgHint(); return; }
-  const top = classify(clip); showTop(top, false);
-  if (top.length && top[0].p >= +$("#thr").value) { addWord(top); pushSeg(top[0], 1); }
+  if (!model && !seqM) { msgHint(); return; }
+  const c = classify(clip); showResult(c, false);
+  if (c.ok) { addWord(c.top); pushSeg(c.top[0], 1); } else pushSeg(null, 1);
 }
-function msgHint() { $("#nowBn").textContent = "?"; $("#nowEn").textContent = lang === "bn" ? "মডেল লোড করুন বা শব্দ শেখান" : "Load a model or teach words first"; }
-function pushSeg(top, w) { const l = BY_ID[top.id]; $("#seg").insertAdjacentHTML("beforeend", `<i style="flex:${w}" title="${esc(l.en)} ${Math.round(top.p * 100)}%">${esc(l.bn)}</i>`); }
+function msgHint() { $("#nowBn").textContent = "?"; $("#nowEn").textContent = WHY.nomodel[lang === "bn" ? 1 : 0]; $("#top5").innerHTML = ""; }
+function pushSeg(top, w) {
+  if (!top) { $("#seg").insertAdjacentHTML("beforeend", `<i style="flex:${w};background:var(--line);color:var(--mute)" title="not recognised">?</i>`); return; }
+  const l = BY_ID[top.id]; $("#seg").insertAdjacentHTML("beforeend", `<i style="flex:${w}" title="${esc(l.en)} ${Math.round(top.p * 100)}%">${esc(l.bn)}</i>`);
+}
 
 async function camLoop() {
   if (!camOn) return;
@@ -267,6 +313,8 @@ async function camLoop() {
       draw(r, video.videoWidth, video.videoHeight);
       const f = SignText.frameFromHolistic(r, video.videoWidth, video.videoHeight);
       const hl = r.rightHandLandmarks || r.leftHandLandmarks; if (hl) { mini && mini.setLandmarks(hl, true); hero && hero.setLandmarks(hl, true); }
+      noBody = (f.s[1] || f.s[2]) && !f.s[0] ? noBody + 1 : 0;
+      if (noBody === 20 && model && !seqM) recUI(false, lang === "bn" ? "মাথা ও কাঁধ দেখান" : "show head and shoulders");
       onLiveFrame(f, r);
     }
   }
@@ -284,7 +332,7 @@ async function startCam() {
   msg(null); camOn = true; $("#camBtn").innerHTML = tr("camStop");
   if (await ensureTracker()) camLoop();
 }
-function stopCam() { camOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $("#camBtn").innerHTML = tr("camStart"); recUI(false, "idle"); octx.clearRect(0, 0, overlay.width, overlay.height); armed = false; seg = []; pre = []; active = false; absent = 0; run = 0; sinceLive = 0; }
+function stopCam() { camOn = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; $("#camBtn").innerHTML = tr("camStart"); recUI(false, "idle"); octx.clearRect(0, 0, overlay.width, overlay.height); armed = false; }
 $("#camBtn").onclick = startCam;
 $("#thr").oninput = e => $("#thrV").textContent = Math.round(e.target.value * 100) + "%";
 
@@ -317,27 +365,85 @@ async function readVideo(file, label) {
 $("#vidIn").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = "";
   const frames = await readVideo(f, $("#vidProg")); if (!frames || !frames.length) return;
-  if (!model && !teach.length) { msgHint(); return; }
+  if (!model && !seqM) { msgHint(); return; }
   const segs = segmentsOf(frames); $("#seg").innerHTML = "";
   let last = null;
-  segs.forEach(([a, b]) => { const top = classify(frames.slice(a, b)); last = top; if (top.length && top[0].p >= +$("#thr").value) { addWord(top); pushSeg(top[0], b - a); } });
-  if (last) showTop(last, false);
+  segs.forEach(([a, b]) => { const c = classify(frames.slice(a, b)); last = c; if (c.ok) { addWord(c.top); pushSeg(c.top[0], b - a); } else pushSeg(null, b - a); });
+  if (last) showResult(last, false);
 };
 
-/* ---- photos */
+/* ---- photos
+   Holistic finds hands through the body, so a close-up of a hand often gives no hands
+   (or a made-up body). Photos therefore also go through MediaPipe Hands, a dedicated
+   hand detector, and a body is used only when bodyOK() accepts it. */
+let handsP = null, handsCb = null;
+function ensureHands() {
+  if (!handsP) handsP = (async () => {
+    if (!window.Hands) return null;
+    const h = new Hands({ locateFile: f => "mediapipe/hands/" + f + (/\.(data|binarypb|tflite)$/.test(f) ? ".wasm" : "") });
+    h.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    h.onResults(r => handsCb && handsCb(r));
+    await h.initialize();
+    return h;
+  })().catch(() => { handsP = null; return null; });
+  return handsP;
+}
+async function detectHands(img) {
+  const h = await ensureHands(); if (!h) return null;
+  const once = () => new Promise(async res => { handsCb = r => { handsCb = null; res(r); }; try { await h.send({ image: img }); } catch (e) { handsCb = null; res(null); } });
+  h.reset(); const r = await once(); return (await once()) || r;
+}
+async function analysePhoto(img) {
+  const W = img.naturalWidth, H = img.naturalHeight, asp = W / H;
+  holistic.reset(); let r = await track(img); r = (await track(img)) || r;
+  const body = !!r && SignText.bodyOK(r, asp);
+  const res = { poseLandmarks: body ? r.poseLandmarks : null, leftHandLandmarks: body ? r.leftHandLandmarks : null, rightHandLandmarks: body ? r.rightHandLandmarks : null };
+  if (!res.leftHandLandmarks && !res.rightHandLandmarks) {
+    const hr = await detectHands(img);
+    (hr && hr.multiHandLandmarks || []).forEach((lm, i) => {
+      let side;
+      if (body) { const p = r.poseLandmarks; side = Math.hypot(lm[0].x - p[15].x, lm[0].y - p[15].y) < Math.hypot(lm[0].x - p[16].x, lm[0].y - p[16].y) ? "L" : "R"; }
+      else side = ((hr.multiHandedness || [])[i] || {}).label === "Right" ? "L" : "R"; // Hands labels assume a mirrored selfie; photos are not mirrored
+      if (side === "L" && !res.leftHandLandmarks) res.leftHandLandmarks = lm;
+      else if (side === "R" && !res.rightHandLandmarks) res.rightHandLandmarks = lm;
+      else if (!res.leftHandLandmarks) res.leftHandLandmarks = lm; else res.rightHandLandmarks = lm;
+    });
+  }
+  return { res, body, W, H, asp, vec: SignText.photoVector(res, asp) };
+}
 $("#imgIn").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = "";
   if (!(await ensureTracker())) return;
   stopCam(); photo.src = URL.createObjectURL(f); await photo.decode(); photo.hidden = false; video.hidden = true; overlay.classList.remove("mirror"); msg(null);
-  holistic.reset(); const r = await track(photo);
-  if (!r) return;
-  draw(r, photo.naturalWidth, photo.naturalHeight);
-  const fr = SignText.frameFromHolistic(r, photo.naturalWidth, photo.naturalHeight);
-  const hl = r.rightHandLandmarks || r.leftHandLandmarks; if (hl) mini && mini.setLandmarks(hl, false);
-  if (!fr.s[1] && !fr.s[2]) { $("#nowBn").textContent = "✋?"; $("#nowEn").textContent = lang === "bn" ? "ছবিতে হাত পাওয়া যায়নি" : "No hands found in this photo"; return; }
-  if (!model && !teach.length) { msgHint(); return; }
-  const top = classify([fr]); showTop(top, false);
-  if (top.length && top[0].p >= +$("#thr").value) { addWord(top); pushSeg(top[0], 1); }
+  $("#nowBn").textContent = "…"; $("#nowEn").textContent = lang === "bn" ? "ছবি পড়া হচ্ছে" : "Reading the photo"; $("#top5").innerHTML = "";
+  const A = await analysePhoto(photo), res = A.res;
+  draw(res, A.W, A.H);
+  const hl = res.rightHandLandmarks || res.leftHandLandmarks; if (hl) mini && mini.setLandmarks(hl, false);
+  if (!A.vec) { $("#nowBn").textContent = "✋?"; $("#nowEn").textContent = lang === "bn" ? "ছবিতে হাত পাওয়া যায়নি — হাত পরিষ্কার ও আলোতে রাখুন" : "No hands found in this photo — keep the hand clear and well lit"; return; }
+  let c = null;
+  if (photoM) { const m = photoM.match(A.vec.v, A.vec.n); c = { top: m.ranked.map(r => ({ id: r.label, p: r.p })), ok: m.ok, why: m.reason }; }
+  if ((!c || !c.ok) && handModel) {
+    let best = null;
+    [res.rightHandLandmarks, res.leftHandLandmarks].filter(Boolean).forEach(lm => {
+      const p = handModel.predict(lm, A.asp);
+      const top = p.map((v, i) => ({ id: "B" + handModel.classes[i], p: v })).sort((x, y) => y.p - x.p).slice(0, 5);
+      if (!best || top[0].p > best[0].p) best = top;
+    });
+    const ok = SignText.acceptModel(best, 0.6, 0.25);
+    if (ok || !c || !c.top.length) c = { top: best, ok, why: ok ? "" : "unsure", source: "hand" };
+  }
+  if ((!c || !c.ok) && model) {
+    if (A.body) { const c2 = classify([SignText.frameFromHolistic(res, A.W, A.H)]); if (c2.ok || !c || !c.top.length) c = c2; }
+    else if (!c || !c.top.length) c = { top: [], ok: false, why: "nobody" };
+  }
+  // built-in hand signs (numbers 1-10, thumbs up/down, OK, I love you, call me, fist)
+  if (!c || !c.ok) {   // the trained model was missing or unsure: built-in rules
+    const hs = SignText.handSign(res, A.asp);
+    if (hs.id) c = { top: [{ id: hs.id, p: 1 }], ok: true, why: "", builtin: true };
+    else if (!c || !c.top.length || c.why === "no-samples") c = { top: [], ok: false, why: "unknown-shape" };
+  }
+  showResult(c, false);
+  if (c.ok) addWord(c.top);
 };
 
 function setMode(m) {
@@ -349,18 +455,20 @@ function setMode(m) {
 $$(".tabs button").forEach(b => b.onclick = () => setMode(b.dataset.src));
 
 /* ================================================================ model loading */
-function loadModelJSON(j) { try { model = new SignText.Model(j); j.labels.forEach(l => { if (!BY_ID[l.id]) BY_ID[l.id] = { ...l, cat: "other" }; }); } catch (e) { model = null; $("#mdTxt").textContent = "Not a valid model.json: " + e.message; return; } setModelStatus(); }
-$("#modelIn").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; e.target.value = "";
-  try { loadModelJSON(JSON.parse(await f.text())); }
-  catch (err) { model = null; $("#mdTxt").textContent = "Not a valid model.json: " + err.message; }
-};
+function loadHandModel(j) {
+  try { handModel = new SignText.HandModel(j); } catch (e) { $("#mdTxt").textContent = "Not a valid handsign.json: " + e.message; return; }
+  handModel.labels.forEach(l => { const nn = String(l.n).padStart(2, "0"); BY_ID["B" + l.n] = { id: "B" + l.n, bn: l.bn || ("চিহ্ন " + nn), en: l.en || ("Letter sign " + nn), cat: "bdsl47" }; });
+  setModelStatus();
+}
+function loadModelJSON(j) { if (j && j.format === "bdsl-handsign-v1") return loadHandModel(j); try { model = new SignText.Model(j); j.labels.forEach(l => { if (!BY_ID[l.id]) BY_ID[l.id] = { ...l, cat: "other" }; }); } catch (e) { model = null; $("#mdTxt").textContent = "Not a valid model.json: " + e.message; return; } setModelStatus(); }
+$("#modelIn").onchange = async e => { const f = e.target.files[0]; if (f) loadModelJSON(JSON.parse(await f.text())); };
 fetch("model/model.json").then(r => r.ok ? r.json() : null).then(j => j && loadModelJSON(j)).catch(() => { });
+fetch("model/handsign.json").then(r => r.ok ? r.json() : null).then(j => j && loadHandModel(j)).catch(() => { });
 
 /* ================================================================ teach */
 function renderGrid() {
   const q = ($("#wq").value || "").trim().toLowerCase(), cnt = {};
-  teach.forEach(e => cnt[e.label] = (cnt[e.label] || 0) + 1);
+  [...teach, ...photoTeach].forEach(e => cnt[e.label] = (cnt[e.label] || 0) + 1);
   $("#wgrid").innerHTML = LABELS.filter(l => !q || l.bn.includes(q) || l.en.toLowerCase().includes(q) || l.id.toLowerCase() === q)
     .map(l => `<button data-id="${l.id}" aria-pressed="${l.id === selWord}"><b>${esc(l.bn)}</b><span>${esc(l.en)}</span>${cnt[l.id] ? `<em>${cnt[l.id]}×</em>` : ""}</button>`).join("");
   const s = BY_ID[selWord]; $("#tSel").textContent = `${s.bn} · ${s.en}`;
@@ -368,10 +476,12 @@ function renderGrid() {
 $("#wq").oninput = renderGrid;
 $("#wgrid").onclick = e => { const b = e.target.closest("button"); if (!b) return; selWord = b.dataset.id; renderGrid(); };
 function renderLib() {
-  const cnt = {}; teach.forEach(e => cnt[e.label] = (cnt[e.label] || 0) + 1);
-  const ids = Object.keys(cnt);
-  $("#lib").innerHTML = ids.length ? ids.map(id => `<div><span><b>${esc(BY_ID[id].bn)}</b> · ${esc(BY_ID[id].en)}</span><span>${cnt[id]} ${lang === "bn" ? "নমুনা" : "samples"}</span></div>`).join("")
-    : `<div style="justify-content:center;color:var(--mute)">${lang === "bn" ? "এখনও কোনো নমুনা নেই" : "No samples yet"}</div>`;
+  const cnt = {};
+  teach.forEach(e => { (cnt[e.label] = cnt[e.label] || [0, 0])[0]++; });
+  photoTeach.forEach(e => { (cnt[e.label] = cnt[e.label] || [0, 0])[1]++; });
+  const ids = Object.keys(cnt), bn = lang === "bn";
+  $("#lib").innerHTML = ids.length ? ids.map(id => `<div><span><b>${esc(BY_ID[id].bn)}</b> · ${esc(BY_ID[id].en)}</span><span>${cnt[id][0] ? cnt[id][0] + (bn ? "টি ভিডিও " : " video ") : ""}${cnt[id][1] ? cnt[id][1] + (bn ? "টি ছবি" : " photo") : ""}</span></div>`).join("")
+    : `<div style="justify-content:center;color:var(--mute)">${bn ? "এখনও কোনো নমুনা নেই" : "No samples yet"}</div>`;
 }
 function addSample(frames) {
   armed = false; const { X } = SignText.prepare(frames);
@@ -389,7 +499,23 @@ $("#tVid").onchange = async e => {
   segs.forEach(([a, b]) => addSample(frames.slice(a, b)));
   location.hash = "teach";
 };
-$("#tClear").onclick = () => { teach = []; saveTeach(); renderGrid(); renderLib(); setModelStatus(); };
+$("#tImg").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  if (!(await ensureTracker())) return;
+  let saved = 0; const missed = [];
+  for (const f of files) {
+    const img = new Image(); img.src = URL.createObjectURL(f);
+    try { await img.decode(); } catch (er) { missed.push(f.name); continue; }
+    $("#tStat").textContent = (lang === "bn" ? "ছবি পড়া হচ্ছে: " : "Reading ") + f.name;
+    const A = await analysePhoto(img);
+    if (!A.vec) { missed.push(f.name); continue; }
+    photoTeach.push({ label: selWord, n: A.vec.n, v: A.vec.v }); saved++;
+  }
+  savePhoto(); renderGrid(); renderLib(); setModelStatus();
+  const w = BY_ID[selWord].bn;
+  $("#tStat").textContent = (lang === "bn" ? `${w}: ${saved}টি ছবি সংরক্ষিত` : `${w}: ${saved} photo sample(s) saved`) + (missed.length ? (lang === "bn" ? ` · হাত পাওয়া যায়নি: ` : ` · no hands in: `) + missed.join(", ") : "");
+};
+$("#tClear").onclick = () => { teach = []; photoTeach = []; saveTeach(); savePhoto(); renderGrid(); renderLib(); setModelStatus(); };
 
 /* ================================================================ results dashboard */
 const mixCol = a => { const c1 = [244, 42, 65], c2 = [255, 200, 87], c3 = [0, 140, 100]; const [A, B, t] = a < .5 ? [c1, c2, a / .5] : [c2, c3, (a - .5) / .5]; return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; };
